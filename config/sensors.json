@@ -1,0 +1,156 @@
+{
+  "MWA": {
+    "WX3-2607-HA1FA1-0009": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    },
+    "WX3-2607-HA1FA1-0005": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    },
+    "WX3-2607-HA1FA1-0007": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    },
+    "WX3-2607-HA1FA1-0008": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    }
+  },
+  "TERAL_THAI": {
+    "WX3-2609-HA1FA1-0027": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    },
+    "WX3-2609-HA1FA1-0028": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    },
+    "WX3-2609-HA1FA1-0029": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    },
+    "WX3-2609-HA1FA1-0030": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    }
+  },
+  "CP": {
+    "WX3-2607-HA1FA1-0023": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    },
+    "WX3-2607-HA1FA1-0024": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    },
+    "WX3-2607-HA1FA1-0025": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    },
+    "WX3-2607-HA1FA1-0026": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    }
+  },
+  "EASTWATER": {
+    "WX3-2607-HA1FA1-0015": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    },
+    "WX3-2607-HA1FA1-0016": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    },
+    "WX3-2607-HA1FA1-0017": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    },
+    "WX3-2607-HA1FA1-0018": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    }
+  },
+  "VSK": {
+    "WX3-2607-HA1FA1-0011": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    },
+    "WX3-2607-HA1FA1-0012": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    },
+    "WX3-2607-HA1FA1-0013": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    },
+    "WX3-2607-HA1FA1-0014": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    }
+  },
+  "B": {
+    "WX3-2607-HA1FA1-0001": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    },
+    "WX3-2607-HA1FA1-0002": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    },
+    "WX3-2607-HA1FA1-0003": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    },
+    "WX3-2607-HA1FA1-0004": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    }
+  },
+  "OTANI": {
+    "WX3-2607-HA1FA1-0020": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    },
+    "WX3-2607-HA1FA1-0022": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    },
+    "WX3-2607-HA1FA1-0019": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    },
+    "WX3-2607-HA1FA1-0021": {
+      "machine": "",
+      "motor": "",
+      "position": ""
+    }
+  }
+}

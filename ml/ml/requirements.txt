@@ -1,0 +1,8 @@
+numpy>=1.24
+scikit-learn==1.6.1   # ตรึงให้ตรงกับที่เทรนโมเดลใน models/ (bundle.joblib / model.joblib โหลดข้ามเวอร์ชันไม่ได้)
+joblib>=1.2
+scipy>=1.10           # ml/features.py
+pandas>=1.5           # tools/predict_raw.py (ไม่จำเป็นต่อ dashboard)
+tensorflow-cpu>=2.16  # โมเดล CNN (manifest kind: keras-window) -- npm run serve ติดตั้งให้เอง
+# ไม่บังคับ -- ติดตั้งเมื่อจะใช้โมเดลชนิดนั้น
+# onnxruntime      (manifest kind: onnx)

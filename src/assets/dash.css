@@ -1,0 +1,50 @@
+/* สไตล์ร่วมของหน้า Dashboard ใหม่ (Admin overview + Dashboard รายบริษัท) -- ใช้ตัวแปรธีมจาก main.css */
+.page{box-sizing:border-box;min-height:100vh;max-width:1500px;margin:0 auto;padding:24px 40px 48px;display:flex;flex-direction:column;gap:22px}
+@media(max-width:700px){.page{padding:16px 12px 32px}}
+.page a{color:inherit;text-decoration:none}
+.page a:hover{color:var(--acc)}
+.m{color:var(--mut)}
+/* คอลัมน์ตาราง Asset: หัวตารางกับทุกแถว (เครื่อง/อุปกรณ์/เซนเซอร์) ใช้ชุดเดียวกันให้ตรงกัน -- ลูกศรกางอยู่ในคอลัมน์ชื่อ */
+.agrid{display:grid;grid-template-columns:minmax(270px,2.6fr) minmax(150px,1.4fr) minmax(100px,1fr) minmax(170px,1.3fr) minmax(170px,1.3fr) 76px 84px 76px;gap:12px;align-items:center}
+/* แบบกะทัดรัด (การ์ดหน้า Admin): ตัวเลขช่องเดียว */
+.agrid.compact{grid-template-columns:minmax(150px,2fr) minmax(120px,1.4fr) minmax(84px,.9fr) 56px 56px 60px 64px 56px;gap:8px}
+.pct{font:600 12px var(--num)}
+.pct.hi{color:#d97706}
+.pct.md{color:#b7791f}
+.pct.dn{color:var(--ok)}
+.pct.flat,.pct.na{color:var(--mut)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .pct.hi{color:#fb923c}:root:not([data-theme="light"]) .pct.md{color:#e0a800}}
+/* ฟอร์ม/ปุ่มที่ใช้ร่วมกัน (login, เปลี่ยนรหัสผ่าน, จัดการผู้ใช้) */
+.fld{display:flex;flex-direction:column;gap:6px;font:500 12px var(--sans);color:var(--mut)}
+.fld input,.fld select{font:14px var(--sans);color:var(--fg);background:var(--bg);border:1px solid var(--ln);border-radius:6px;padding:0 12px;height:40px;box-sizing:border-box;width:100%}
+.fld input:focus,.fld select:focus{outline:2px solid var(--acc);outline-offset:1px;border-color:var(--acc)}
+.btn-p{font:600 14px var(--sans);height:40px;padding:0 18px;border:0;border-radius:6px;background:var(--acc);color:var(--bg);cursor:pointer}
+.btn-p:disabled{opacity:.5;cursor:default}
+.btn-s{font:500 13px var(--sans);height:36px;padding:0 14px;border:1px solid var(--ln);border-radius:6px;background:var(--card);color:var(--fg);cursor:pointer}
+.btn-s:hover:not(:disabled){border-color:var(--acc)}
+.btn-s:disabled{opacity:.45;cursor:default}
+.btn-s.danger{color:var(--warn)}
+.errmsg{margin:0;padding:8px 12px;border-left:3px solid var(--warn);background:color-mix(in srgb,var(--warn) 9%,transparent);border-radius:0 6px 6px 0;font:13px var(--sans)}
+.okmsg{margin:0;padding:8px 12px;border-left:3px solid var(--ok);background:color-mix(in srgb,var(--ok) 9%,transparent);border-radius:0 6px 6px 0;font:13px var(--sans)}
+
+/* ===== รายงานสรุปรายเครื่อง (ReportOverlay) : โทนสว่างเสมอ, พิมพ์ได้จากหน้าเดียวกัน ===== */
+.rpt-ov{position:fixed;inset:0;z-index:200;background:rgba(5,9,14,.62);overflow-y:auto;padding:16px}
+.rpt-bar{max-width:900px;margin:0 auto 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rpt-hint{color:#e7edf3;font-size:12px;opacity:.8}
+.rpt-page{max-width:900px;margin:0 auto;background:#fff;color:#16212c;padding:24px 28px;border-radius:6px;font:13px/1.55 system-ui,'IBM Plex Sans Thai',sans-serif}
+.rpt-page h1{font:600 20px/1.3 inherit;margin:0;letter-spacing:0;color:#16212c}
+.rpt-page h2{font-size:14px;font-weight:600;margin:22px 0 8px;border-bottom:1px solid #d3dce6;padding-bottom:3px;color:#16212c}
+.rpt-page .m{color:#59697a;font-size:12px}
+.rpt-page table{border-collapse:collapse;width:100%;white-space:normal;font:12px system-ui,'IBM Plex Sans Thai',sans-serif}
+.rpt-page th,.rpt-page td{text-align:left;padding:4px 8px;border-bottom:1px solid #e6ecf2;font-size:12px;position:static;background:none}
+.rpt-page th{width:34%;color:#59697a;font-weight:500}
+.rpt-page svg{width:100%;height:auto;display:block}
+@media print{
+  body.rpt-open #app{display:none !important}
+  body.rpt-open{background:#fff !important}
+  body.rpt-open .rpt-ov{position:static;background:none;padding:0;overflow:visible}
+  body.rpt-open .rpt-bar{display:none}
+  body.rpt-open .rpt-page{max-width:none;padding:0;border-radius:0}
+  .rpt-page h2{break-after:avoid}
+  .rpt-page svg,.rpt-page table{break-inside:avoid}
+}

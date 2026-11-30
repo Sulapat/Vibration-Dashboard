@@ -1,0 +1,15 @@
+node_modules
+dist
+prepared/
+models/
+archive/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+raw
+data
+state
+public/data
+tests
+.env
