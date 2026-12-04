@@ -1,9 +1,11 @@
 """ชื่อคลาสความเสียหาย: ผู้เชี่ยวชาญพิมพ์เองได้อิสระ -> ทำให้เป็นชื่อมาตรฐานเดียวกัน (สะกดต่างกันไม่ถูกนับเป็นคนละคลาส)"""
 import unicodedata
 
-SEED = ['Normal', 'Unbalance', 'Misalignment', 'Bearing - Inner race', 'Bearing - Outer race',
+SEED = ['Normal', 'SATISFACTORY', 'UNSATISFACTORY', 'UNACCEPTABLE', 'Unbalance', 'Misalignment', 'Bearing - Inner race', 'Bearing - Outer race',
         'Bearing - Rolling element', 'Bearing - Cage', 'Looseness', 'Resonance', 'Lubrication', 'Electrical', 'Cavitation']
 NORMAL = 'Normal'
+# ระดับความรุนแรง (ISO 10816 zone B/C/D) ไม่ใช่ "ชนิด" ความเสียหาย -> แยกออกจากตัวแยกชนิดความเสียหาย (role 'fault')
+SEVERITY = ['SATISFACTORY', 'UNSATISFACTORY', 'UNACCEPTABLE']
 
 def norm_key(s):
     """เทียบชื่อโดยไม่สนตัวพิมพ์/ช่องว่าง/เครื่องหมาย (คงตัวอักษรไทยรวมสระ/วรรณยุกต์ไว้)"""
@@ -29,6 +31,9 @@ _ALIASES = {
     'Lubrication': ['lubrication', 'lube', 'หล่อลื่น', 'จารบีไม่พอ'],
     'Electrical': ['electrical', 'electric', 'ไฟฟ้า', 'ปัญหาไฟฟ้า'],
     'Cavitation': ['cavitation', 'คาวิเตชั่น'],
+    'SATISFACTORY': ['satisfactory', 'zone b', 'โซน b'],
+    'UNSATISFACTORY': ['unsatisfactory', 'zone c', 'โซน c'],
+    'UNACCEPTABLE': ['unacceptable', 'zone d', 'โซน d'],
 }
 _LOOKUP = {norm_key(a): c for c, al in _ALIASES.items() for a in al + [c]}
 
@@ -41,3 +46,15 @@ def canonical(s):
 
 def is_normal(s):
     return canonical(s) == NORMAL
+
+
+def kind_of(s):
+    """'normal' | 'severity' (ระดับความรุนแรง) | 'fault' (ชนิดความเสียหาย: ชื่อมาตรฐาน + ชนิดใหม่ที่ผู้เชี่ยวชาญพิมพ์เอง) ; ว่าง -> ''"""
+    c = canonical(s)
+    if not c:
+        return ''
+    return 'normal' if c == NORMAL else 'severity' if c in SEVERITY else 'fault'
+
+
+def is_severity(s):
+    return kind_of(s) == 'severity'

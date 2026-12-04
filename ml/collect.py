@@ -1,11 +1,13 @@
 """เก็บข้อมูลเพื่อเทรน: data/<บริษัท>.json (+ meta + manifest) -> ตารางฟีเจอร์ (แคช) -> ชุดข้อมูลที่มี label
   features(co)   ฟีเจอร์ของทุก capture (คำนวณเฉพาะ capture ใหม่ ที่เหลือใช้แคช data/ml/features/<co>.npz)
-  labeled(cos)   capture ที่ผู้เชี่ยวชาญ label แล้ว (ขยายจากช่วงเวลา -> ทีละ capture) พร้อมน้ำหนัก/กลุ่มสำหรับ cross-validation
+  fault_features(co)  ฟีเจอร์ชนิดความเสียหาย (ml/fault_features.py) ของทุก capture (แคช data/ml/features/<co>.fault.npz)
+  labeled(cos, kind)  capture ที่ผู้เชี่ยวชาญ label แล้ว (ขยายจากช่วงเวลา -> ทีละ capture) พร้อมน้ำหนัก/กลุ่มสำหรับ cross-validation
 รัน `python -m ml.collect` เพื่อดูสรุปจำนวนข้อมูล/label และส่งออกชุดข้อมูล CSV (--export)"""
 import csv, gzip, hashlib, json, sys
 import numpy as np
 from ml import config, features as F, labels_store
-from ml.classes import canonical
+from ml import fault_features as FF
+from ml.classes import canonical, kind_of
 
 key_of = lambda r: f"{r['dv']}|{r['t']}"
 
@@ -79,9 +81,44 @@ def features(co, recs=None):
     return {'keys': [key_of(r) for r in recs], 'dv': [r['dv'] for r in recs], 't': [r['t'] for r in recs], 'X': X, 'fs': FS, 'rpm': RPM}
 
 
-def labeled(cos):
+def fault_features(co, recs=None, feat=None):
+    """ฟีเจอร์ชนิดความเสียหายของทุก capture -> ndarray (n, len(FF.FEATURES)) เรียงตาม recs ; แคชแยกไฟล์ ตรวจด้วย sig (RPM/ตลับลูกปืน/sample rate/ความถี่ไฟฟ้า)
+    คำนวณใหม่เฉพาะ capture ใหม่หรือที่ spec เปลี่ยน"""
+    recs = records(co) if recs is None else recs
+    feat = feat or features(co, recs)
+    specs, ctxs = _specs(co), {}
+    cache_p = config.FEAT_DIR / f'{co}.fault.npz'
+    old = {}
+    try:
+        z = np.load(cache_p, allow_pickle=False)
+        if int(z['ver']) == config.FAULT_FEATURE_VERSION and z['X'].shape[1] == len(FF.FEATURES):
+            old = {k: (x, s) for k, x, s in zip(z['keys'].tolist(), z['X'], z['sig'].tolist())}
+    except (OSError, ValueError, KeyError):
+        pass
+    n = len(recs); X = np.empty((n, len(FF.FEATURES))); sigs = []; fresh = 0
+    for i, r in enumerate(recs):
+        dv = r['dv']
+        if dv not in ctxs:
+            ctxs[dv] = FF.context(specs.get(dv), _rpm(specs, dv))
+        c = ctxs[dv]; fs = float(feat['fs'][i]); k = feat['keys'][i]
+        sig = f"{fs}|{c['sig']}"; sigs.append(sig)
+        hit = old.get(k)
+        if hit is not None and hit[1] == sig:
+            X[i] = hit[0]
+        else:
+            X[i] = FF.extract(r, fs, c); fresh += 1
+    if fresh or len(old) != n:
+        config.FEAT_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = cache_p.with_name(cache_p.name + '.tmp.npz')
+        np.savez_compressed(tmp, keys=np.array(feat['keys'], dtype=str), X=X, sig=np.array(sigs, dtype=str), ver=config.FAULT_FEATURE_VERSION)
+        tmp.replace(cache_p)
+    return X
+
+
+def labeled(cos, kind=None):
     """capture ที่มี label ของบริษัทใน cos -> dict(X, y, w, groups, keys, co, dv, t, label_id, evidence, skipped)
-    ช่วงเวลาที่ซ้อนกัน: label ที่แก้ล่าสุดชนะ ; groups ใช้แบ่ง fold ตอน CV (ช่วงเดียวกัน/เซนเซอร์เดียวกันวันเดียวกันอยู่ fold เดียวกัน ไม่รั่วข้าม fold)"""
+    kind: None = ทุก label | 'severity' = ระดับความรุนแรง (+Normal) | 'fault' = ชนิดความเสียหาย (+Normal) -- กรองก่อนเลือก "ล่าสุดชนะ"
+    เพื่อให้ label สองประเภทของ capture เดียวกันไม่ทับกัน ; ช่วงเวลาที่ซ้อนกัน: label ที่แก้ล่าสุดชนะ ; groups ใช้แบ่ง fold ตอน CV (ช่วงเดียวกัน/เซนเซอร์เดียวกันวันเดียวกันอยู่ fold เดียวกัน ไม่รั่วข้าม fold)"""
     rows = []
     for co in cos:
         recs = records(co)
@@ -93,6 +130,8 @@ def labeled(cos):
             by_dv.setdefault(dv, []).append(i)
         pick = {}
         for lb in sorted(labels_store.read(co), key=lambda x: x['at']):
+            if kind and kind_of(lb['cls']) not in (kind, 'normal'):
+                continue
             for i in by_dv.get(lb['dv'], []):
                 if lb['from'] <= feat['t'][i] <= lb['to']:
                     pick[i] = lb

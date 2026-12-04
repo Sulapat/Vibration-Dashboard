@@ -1,5 +1,5 @@
 """ตัวคุมวงจร: ทุกครั้งที่มีข้อมูลใหม่หรือ label ใหม่ -> เทรนใหม่ตามเงื่อนไข -> ทำนายใหม่ -> เขียน data/pred/*.json
-  label เพิ่ม/แก้/ลบ          -> เทรน supervised ใหม่ทันที (ถ้า label พอ)
+  label เพิ่ม/แก้/ลบ          -> เทรน supervised (ระดับความรุนแรง) + fault (ชนิดความเสียหาย) ใหม่ทันที (ถ้า label พอ)
   ข้อมูลเพิ่ม >= 20% (หรือ 200) -> เทรน unsupervised ใหม่ (หรือยังไม่มีโมเดลเลย)
   อย่างอื่น                    -> แค่ทำนาย capture ใหม่ด้วยโมเดลเดิม
 ใช้:
@@ -8,7 +8,7 @@
   python -m ml.retrain --force         บังคับเทรนทั้งสองแบบใหม่
 สถานะรอบก่อนเก็บใน models/state.json ; มีไฟล์ล็อกกันรันซ้อน"""
 import argparse, json, os, shutil, sys, time
-from ml import collect, config, labels_store, predict, registry, train_supervised, train_unsupervised
+from ml import collect, config, labels_store, predict, registry, train_fault, train_supervised, train_unsupervised
 
 
 def _state():
@@ -46,18 +46,27 @@ def run(force=False, log=print):
     try:
         st, cos, did = _state(), collect.companies(), []
         total = sum(len(collect.records(c)) for c in cos)
-        lab_fp = labels_store.fingerprint(cos)
+        kind = config.classifier_label_kind()                   # 'severity' เมื่อแยก label (ค่าเริ่มต้น) | None = classifier เรียนทุก label แบบเดิม
+        fp_clf = labels_store.fingerprint(cos, kind)
+        fp_fault = labels_store.fingerprint(cos, 'fault')
         act = registry.active()
         scopes = lambda role: ['global'] if registry.scope_of(role) == 'global' else cos
 
-        if force or lab_fp != st.get('labels_fp'):
+        # classifier (ระดับความรุนแรง) และ fault (ชนิดความเสียหาย) เทรนใหม่ต่อเมื่อ label "ของตัวเอง" เปลี่ยน (ธง --force เทรนทั้งคู่)
+        # st['labels_fp'] ใช้ชื่อเดิมต่อ: ถ้ายังไม่มี label ชนิดความเสียหาย ค่าจะเท่าเดิมทุกประการ ระบบที่รันอยู่จึงไม่เทรน classifier ซ้ำหลังอัปเดตโค้ด
+        if force or fp_clf != st.get('labels_fp'):
             for sc in scopes('classifier'):
                 trainer = train_supervised
                 if config.CLASSIFIER_ENGINE == 'cnn':                    # import ตรงนี้เพื่อไม่บังคับให้ต้องมี tensorflow ถ้าไม่ได้ใช้ CNN
                     from ml import train_cnn as trainer
                 if trainer.train(sc, None if sc == 'global' else [sc], log=log):
                     did.append('supervised:' + sc)
-            st['labels_fp'] = lab_fp
+            st['labels_fp'] = fp_clf
+        if config.FAULT_ENABLED and (force or fp_fault != st.get('labels_fp_fault')):
+            for sc in scopes('fault'):
+                if train_fault.train(sc, None if sc == 'global' else [sc], log=log):
+                    did.append('fault:' + sc)
+            st['labels_fp_fault'] = fp_fault
 
         grown = total - st.get('unsup_n', 0) >= max(config.UNSUP_RETRAIN_MIN, config.UNSUP_RETRAIN_GROWTH * st.get('unsup_n', 0))
         missing = any(not act['anomaly'].get(sc) for sc in scopes('anomaly'))

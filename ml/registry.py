@@ -1,5 +1,6 @@
 """คลังโมเดล: models/<id>/manifest.json + ไฟล์โมเดล ; models/active.json ชี้ว่าตัวไหน "ใช้งานจริง" ต่อ role/scope
-  role  = 'classifier' (แยกชนิดความเสียหาย) | 'anomaly' (unsupervised: ผิดปกติไหม/อยู่กลุ่มไหน)
+  role  = 'classifier' (ตัวแยกจาก label ผู้เชี่ยวชาญ -- ปัจจุบันคือระดับความรุนแรง) | 'fault' (แยก "ชนิด" ความเสียหาย: Unbalance/Misalignment/Bearing ...)
+        | 'anomaly' (unsupervised: ผิดปกติไหม/อยู่กลุ่มไหน)
   scope = 'global' หรือชื่อบริษัท
 manifest.json (ผู้ที่นำไฟล์โมเดลใหม่มาวางเองก็เขียนตามนี้ได้ -- ดู README):
   {id, role, kind: 'sklearn'|'onnx'|'keras'|'anomaly-bundle', file, version, trainedAt, scope,
@@ -52,7 +53,7 @@ def active():
         a = json.loads((config.MODELS / 'active.json').read_text(encoding='utf-8'))
     except (OSError, ValueError):
         a = {}
-    return {'classifier': a.get('classifier', {}), 'anomaly': a.get('anomaly', {})}
+    return {'classifier': a.get('classifier', {}), 'fault': a.get('fault', {}), 'anomaly': a.get('anomaly', {})}
 
 
 def promote(role, scope, mid):
@@ -71,7 +72,7 @@ def active_for(role, co):
 
 
 def scope_of(role):
-    return config.CLASSIFIER_SCOPE if role == 'classifier' else config.ANOMALY_SCOPE
+    return {'classifier': config.CLASSIFIER_SCOPE, 'fault': config.FAULT_SCOPE}.get(role, config.ANOMALY_SCOPE)
 
 
 if __name__ == '__main__':      # python -m ml.registry list | promote <id>   (ย้อนโมเดลกลับเป็นรุ่นเก่า/สั่งใช้รุ่นที่เลือก)

@@ -2,7 +2,7 @@
 import json, os, sys, tempfile
 from pathlib import Path
 tmp = Path(tempfile.mkdtemp(prefix='vgml_'))
-os.environ.update(VG_ROOT=str(tmp), VG_DATA=str(tmp / 'data'), VG_MODELS=str(tmp / 'models'), VG_CLASSIFIER_SCOPE='global', VG_ANOMALY_SCOPE='company')
+os.environ.update(VG_ROOT=str(tmp), VG_DATA=str(tmp / 'data'), VG_MODELS=str(tmp / 'models'), VG_CLASSIFIER_SCOPE='global', VG_ANOMALY_SCOPE='company', VG_SPLIT_LABELS='0', VG_FAULT_MODEL='0')   # โหมดเดิม: classifier เรียนทุก label (ชนิดใหม่ทดสอบใน test_fault.py)
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import numpy as np
 from ml import adapters, collect, config, demo_data, label_api, labels_store, registry, retrain, features as F

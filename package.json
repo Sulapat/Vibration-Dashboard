@@ -7,7 +7,11 @@
     "dev": "vite",
     "ingest": "python -m backend.ingest",
     "build": "vite build",
-    "serve": "bash -c \"export DATA_DIR=\\\"$(pwd -W)/public/data\\\" && echo \\$DATA_DIR && npm run build && rm -rf dist/data && node server/index.mjs\"",
+    "serve": "node scripts/serve.mjs",
+    "serve:legacy": "bash -c \"export DATA_DIR=\\\"$(pwd -W)/public/data\\\" && echo \\$DATA_DIR && npm run build && rm -rf dist/data && node server/index.mjs\"",
+    "setup:ml": "node scripts/serve.mjs --setup-only",
+    "predict": "node scripts/serve.mjs --predict-once",
+    "retrain": "node scripts/serve.mjs --retrain-once",
     "preview": "vite preview",
     "test": "vitest run"
   },

@@ -4,6 +4,7 @@ import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createStore } from './lib/store.mjs'
+import { createLabels } from './labels.mjs'
 import { PERMS, ROLE_LABEL, can, hashPassword, verifyPassword, DUMMY_HASH, checkPasswordPolicy, genPassword, signToken, readToken } from './lib/auth.mjs'
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff', '.map': 'application/json' }
@@ -16,6 +17,8 @@ const FAIL_WINDOW = 15 * 60_000, FAIL_MAX_ACCOUNT = 5, FAIL_MAX_IP = 40
 export function createApp(cfg) {
   const { dataDir, accountsDir, distDir, platform = 'Patineer', secureCookie = true, trustProxy = false, sessionHours = 12 } = cfg
   const store = createStore(accountsDir, { platform })
+  // label ผู้เชี่ยวชาญ (ml/label_api.py ผ่าน ml/label_cli.py) : เปิดเมื่อมี Python (serve.mjs ตั้ง VG_LABEL_PY ให้) ไม่มี = /api/labels ตอบ 404 เหมือนเดิม
+  const labels = cfg.labels || createLabels({ python: process.env.VG_LABEL_PY || '', root: process.env.VG_ROOT || process.cwd(), dataDir })
   const SESSION_MS = sessionHours * 3600_000
 
   // ป้องกันพลาด: ถ้าไฟล์ข้อมูลหลุดไปอยู่ใน dist (Vite คัดลอก public/ ไปให้) ใครก็ดาวน์โหลดได้โดยไม่ล็อกอิน
@@ -78,7 +81,7 @@ export function createApp(cfg) {
         if (all) return send(res, 200, st)
         return send(res, 200, { ok: st.ok !== false && !st.stale, lastOk: st.lastOk, intervalMinutes: st.intervalMinutes, steps: {} })   // ลูกค้าไม่เห็นรายละเอียดขั้นตอน/ชื่อบริษัทอื่น
       }
-      const mm = /^(?:(lo|meta)\/)?(.+)\.json$/.exec(rest)
+      const mm = /^(?:(lo|meta|pred)\/)?(.+)\.json$/.exec(rest)   // pred = ผลทำนายของโมเดล (ml/predict.py) กฎสิทธิ์เหมือน meta/lo: เห็นเฉพาะบริษัทตัวเอง
       if (!mm) return fail(res, 404, 'not_found')
       let name; try { name = decodeURIComponent(mm[2]) } catch { return fail(res, 400, 'bad_request') }
       if (!safeName(name)) return fail(res, 404, 'not_found')
@@ -225,6 +228,20 @@ export function createApp(cfg) {
 
     if (p.startsWith('/api/data/') && method === 'GET') return serveData(req, res, u, p.slice('/api/data/'.length))
     if (p.startsWith('/api/admin/')) return admin(req, res, u, url, body)
+
+    // label ผู้เชี่ยวชาญ: GET /api/labels/<co> · POST /api/labels/<co> · DELETE /api/labels/<co>/<id>  (สิทธิ์: เห็นเฉพาะบริษัทตัวเอง ; เขียนได้เมื่อมี labels.edit หรือเป็นทีมแพลตฟอร์ม)
+    const ml = /^\/api\/labels\/(.+)$/.exec(p)
+    if (ml && labels.enabled) {
+      let parts; try { parts = ['labels', ...ml[1].split('/').map(decodeURIComponent)] } catch { return fail(res, 400, 'bad_request') }
+      if (parts.length < 2 || parts.length > 3 || !parts.slice(1).every(safeName)) return fail(res, 400, 'bad_request')
+      if (!canSee(u, parts[1]) || !can(u, 'dashboard.view')) return fail(res, 403, 'forbidden')
+      if (!['GET', 'POST', 'DELETE'].includes(method)) return fail(res, 405, 'method_not_allowed')
+      const canLabel = can(u, 'labels.edit') || can(u, 'company.any')
+      if (method !== 'GET' && !canLabel) return fail(res, 403, 'forbidden', { message: 'บัญชีนี้ไม่มีสิทธิ์ใส่ label' })
+      const r = await labels.handle(method, parts, method === 'POST' ? body : {}, { name: u.username, company: u.company, platform: can(u, 'company.any'), can_label: canLabel })
+      if (method !== 'GET' && r.status === 200) store.audit(method === 'POST' ? 'label.save' : 'label.delete', u, { target: parts[1] })
+      return send(res, r.status, r.body)
+    }
 
     const mc = /^\/api\/criteria\/(.+)$/.exec(p)
     if (mc) {

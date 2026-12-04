@@ -36,7 +36,7 @@ export function useDiagnosis() {
     labelsOk: computed(() => s.value.labelsOk),
     loading: computed(() => s.value.loading),
     err: computed(() => s.value.err),
-    classes: computed(() => suggestClasses(s.value.classes, s.value.pred?.classifier?.classes)),
+    classes: computed(() => suggestClasses(s.value.classes, [...(s.value.pred?.classifier?.classes || []), ...(s.value.pred?.fault?.classes || [])])),
     // ใส่ label ได้: มีสิทธิ์ labels.edit หรือเป็นทีมแอดมิน (เป็นแค่การซ่อนปุ่ม -- เซิร์ฟเวอร์ตรวจสิทธิ์จริงทุกคำขอ)
     canLabel: computed(() => s.value.labelsOk && (can(LABEL_PERM) || !!session.platform)),
     setCompany(c) { cur.value = c; return load(c) },

@@ -17,7 +17,7 @@ from ml import collect, config, features as F, registry, windows
 
 def _load(cos):
     """-> dict: P (สเปกตรัม log ทุก capture), dv/t (คีย์เซนเซอร์ขึ้นต้นด้วยบริษัท กันชนกันข้ามบริษัท), rows (ดัชนี capture ที่ label แล้ว), y, w, groups, keys, co"""
-    d = collect.labeled(cos)
+    d = collect.labeled(cos, kind=config.classifier_label_kind())
     recs, dvs, ts, pos = [], [], [], {}
     for co in cos:
         for r in collect.records(co):

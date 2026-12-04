@@ -57,16 +57,24 @@
       <div v-if="d.R.length" class="side-list">
         <h2 class="side-h">Captures
           <span class="cap-ctl">
+            <button class="sel cap-ord" :title="capDesc ? 'เรียงใหม่ → เก่า (กดเพื่อสลับ)' : 'เรียงเก่า → ใหม่ (กดเพื่อสลับ)'" @click="capDesc = !capDesc">{{ capDesc ? '↓ DESC' : '↑ ASC' }}</button>
+            <button class="sel cap-ord" :class="{ on: capGroup }" title="จัดกลุ่มตามโซน (D → A) กดหัวกลุ่มเพื่อกาง/พับ" @click="capGroup = !capGroup">▤ โซน</button>
+          </span>
+        </h2>
+        <div class="cap-filters">
             <select v-model="capFilter" class="sel cap-sel" title="กรองตามผลโมเดล/label (หา capture ที่ควรให้ผู้เชี่ยวชาญ label)">
               <option value="ALL">ทุกสถานะ</option><option value="FLAG">⚠ ผิดปกติ (โมเดล)</option><option value="UNLABELED">ยังไม่มี label</option><option value="LABELED">มี label แล้ว</option>
+            </select>
+            <select v-model="capZone" class="sel cap-sel" title="กรองตามโซน ISO 10816 (ฝั่งใส่ label จะเปลี่ยนตามด้วย)">
+              <option value="ALL">ทุกโซน</option><option value="D">Zone D</option><option value="C">Zone C</option><option value="B">Zone B</option><option value="A">Zone A</option><option value="NONE">ไม่ทราบโซน</option>
             </select>
             <select v-model="capRange" class="sel cap-sel" :title="capRows.length + ' / ' + d.rows.length + ' captures'">
               <option v-for="o in CAP_RANGES" :key="o.v" :value="o.v">{{ o.label }}</option>
             </select>
-            <button class="sel cap-ord" :title="capDesc ? 'เรียงใหม่ → เก่า (กดเพื่อสลับ)' : 'เรียงเก่า → ใหม่ (กดเพื่อสลับ)'" @click="capDesc = !capDesc">{{ capDesc ? '↓ DESC' : '↑ ASC' }}</button>
-          </span>
-        </h2>
-        <CaptureTable compact :rows="capRows" :selected="d.cur && key(d.cur)"
+        </div>
+        <CaptureZoneList v-if="capGroup" :rows="capRows" :selected="d.cur && key(d.cur)"
+          :peak-max="d.peakMax" :info="d.info" :zone-of="zoneOf" :mark="markOf" :show-meta="d.machines.length > 0" @select="k => (d.sel = k)" />
+        <CaptureTable v-else compact :rows="capRows" :selected="d.cur && key(d.cur)"
           :peak-max="d.peakMax" :info="d.info" :zone-of="zoneOf" :mark="markOf" :show-meta="d.machines.length > 0" @select="k => (d.sel = k)" />
       </div>
     </aside>
@@ -97,7 +105,7 @@
           <KpiCards :items="d.kpis" style="margin: 14px 0" />
           <div class="card fft-card"><h2>สเปกตรัมความถี่ (FFT)</h2><SpectrumChart :device="d.curDevice" :fs="fsEff" @update:fs="v => (fsUser = v)" :rec="d.cur" :label="curLabel" :lo="d.curLo" :lo-state="d.loState" @want-lo="d.loadLo"
             :baseline="baseline" :base-warn="baseWarn" @set-baseline="setBaseline" @first-baseline="firstBaseline" @clear-baseline="clearBaseline" /></div>
-          <DiagnosisPanel :rec="d.cur" :dg="dg" :times="d.history.map(r => r.t)" @goto="pickFromTrend" />
+          <DiagnosisPanel :rec="d.cur" :dg="dg" :times="rangeTimes" :all-times="d.history.map(r => r.t)" @goto="pickFromTrend" />
           <div class="card trend-card"><h2>แนวโน้มตามเวลา <span class="sub-h">{{ curLabel }}</span></h2>
             <TrendChart :rows="d.history" :cur="d.cur" :criteria="cr.active" :device="d.curDevice" :temp-of="d.tempOf" @select="pickFromTrend" /></div>
         </template>
@@ -127,6 +135,7 @@ import KpiCards from '../components/KpiCards.vue'
 import MetaPanel from '../components/MetaPanel.vue'
 import DeviceHeader from '../components/DeviceHeader.vue'
 import CaptureTable from '../components/CaptureTable.vue'
+import CaptureZoneList from '../components/CaptureZoneList.vue'
 import TrendChart from '../components/TrendChart.vue'
 import DiagnosisPanel from '../components/DiagnosisPanel.vue'
 import { useDiagnosis } from '../composables/useDiagnosis'
@@ -163,7 +172,7 @@ const CAP_RANGES = [
   { v: 'ALL', label: 'ทั้งหมด' }, { v: 1, label: '1 ชม.ล่าสุด' }, { v: 6, label: '6 ชม.ล่าสุด' }, { v: 24, label: '24 ชม.ล่าสุด' },
   { v: 72, label: '3 วันล่าสุด' }, { v: 168, label: '7 วันล่าสุด' }, { v: 720, label: '30 วันล่าสุด' },
 ]
-const capRange = ref('ALL'), capDesc = ref(true), capFilter = ref('ALL')   // capFilter: ALL | FLAG (โมเดลธงผิดปกติ) | UNLABELED | LABELED
+const capRange = ref('ALL'), capDesc = ref(true), capFilter = ref('ALL'), capZone = ref('ALL'), capGroup = ref(true)   // capFilter: ALL | FLAG (โมเดลธงผิดปกติ) | UNLABELED | LABELED
 const capRows = computed(() => {
   const all = d.R   // เรียงเก่า -> ใหม่ อยู่แล้ว
   let out = all
@@ -172,6 +181,7 @@ const capRows = computed(() => {
     out = all.filter(r => Date.parse(r.t) >= lim)
   }
   if (capFilter.value !== 'ALL') out = out.filter(r => (capFilter.value === 'FLAG' ? !!dg.predOf(r)?.flag : capFilter.value === 'LABELED' ? !!dg.labelAt(r) : !dg.labelAt(r)))
+  if (capZone.value !== 'ALL') out = out.filter(r => (zoneOf(r) || 'NONE') === capZone.value)   // ตัวกรองโซน (ฝั่ง label ใช้ capRows นี้ผ่าน rangeTimes)
   return capDesc.value ? out.slice().reverse() : out.slice()
 })
 const curLabel = computed(() => { const c = d.cur; if (!c) return ''; const n = d.deviceName(c.dv); return n ? `${n} — ${c.dv}` : c.dv })
@@ -197,6 +207,14 @@ const cr = reactive(useCriteria())
 const dg = reactive(useDiagnosis())
 watch(() => d.co, c => dg.setCompany(c), { immediate: true })
 watch(() => d.updated, () => dg.reload())
+// เวลาที่ให้เลือกในช่อง "ใช้กับหลาย capture (ช่วงเวลา)" = capture ของเซนเซอร์นี้ที่ผ่านตัวกรองรายการ Captures ด้านซ้าย (สถานะ/ช่วงเวลา)
+// เช่น เลือก "ยังไม่มี label" -> ตัวเลือกจะเหลือเฉพาะ capture ที่ยังไม่ถูก label ; capture ที่เลือกอยู่ถูกใส่ไว้เสมอ
+const rangeTimes = computed(() => {
+  const c = d.cur; if (!c) return []
+  const s = new Set(capRows.value.filter(r => r.dv === c.dv).map(r => r.t))
+  s.add(c.t)
+  return [...s]
+})
 const markOf = r => { const l = dg.labelAt(r); if (l) return { t: '✎ ' + l.cls, c: 'lab' }; return dg.predOf(r)?.flag ? { t: '⚠ ผิดปกติ', c: 'an' } : null }
 const session = useSession()
 watch(() => d.co, c => cr.setCompany(c), { immediate: true })   // เกณฑ์เป็นของบริษัทที่เลือกอยู่
@@ -241,6 +259,9 @@ onUnmounted(() => document.removeEventListener('click', away))
 </script>
 
 <style scoped>
+.cap-ord.on { border-color: var(--acc); color: var(--acc); }
+.cap-filters { flex: none; display: flex; gap: 6px; padding: 0 14px 8px; }
+.cap-filters .cap-sel { flex: 1; min-width: 0; padding: 3px 6px; font-size: 11px; }
 .sub-h { color: var(--mut); font: 400 12px var(--num); margin-left: 8px; }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .tb-r { display: flex; align-items: center; gap: 8px; }

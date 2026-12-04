@@ -1,10 +1,12 @@
 """ตัวโหลดไฟล์โมเดลตาม manifest.kind -- เพิ่มชนิดโมเดลใหม่โดยไม่ต้องแก้ dashboard/pipeline: เขียนคลาสแล้ว register('ชื่อ kind', คลาส)
 Classifier adapter: .predict(X) -> list ของ {'label', 'p', 'top': [[คลาส, ความน่าจะเป็น], ...]}
+  role 'fault' (ตัวแยกชนิดความเสียหาย) ใช้ adapter ชุดเดียวกัน (sklearn/onnx/keras/keras-window) ต่างกันที่ X = ฟีเจอร์ทั่วไป + ฟีเจอร์ความเสียหาย (fault_features)
+  manifest['features'] อ้างชื่อจากทั้งสองชุดได้ ; manifest['fault_feature_version'] ต้องตรงกับ config.FAULT_FEATURE_VERSION
 Anomaly adapter   : .predict(X, dvs) -> list ของ {'score', 'flag', 'cluster', 'dev'}
 X = ฟีเจอร์ตามลำดับ FEATURES ปัจจุบัน; adapter เลือกคอลัมน์ตาม manifest['features'] เอง (ถ้าไม่ระบุ = ใช้ทั้งหมด)"""
 import json
 import numpy as np
-from ml import config, features as F
+from ml import config, features as F, fault_features as FF
 
 ADAPTERS = {}
 
@@ -20,6 +22,8 @@ def load(manifest):
     d = config.MODELS / manifest['id']
     if manifest.get('feature_version', F.FEATURE_VERSION) != F.FEATURE_VERSION:
         raise ValueError(f"โมเดล {manifest['id']} ใช้ฟีเจอร์เวอร์ชัน {manifest.get('feature_version')} แต่โค้ดปัจจุบันเป็น {F.FEATURE_VERSION} -- เทรนใหม่")
+    if manifest.get('role') == 'fault' and manifest.get('fault_feature_version', config.FAULT_FEATURE_VERSION) != config.FAULT_FEATURE_VERSION:
+        raise ValueError(f"โมเดล {manifest['id']} ใช้ฟีเจอร์ความเสียหายเวอร์ชัน {manifest.get('fault_feature_version')} แต่โค้ดปัจจุบันเป็น {config.FAULT_FEATURE_VERSION} -- เทรนใหม่")
     if manifest['kind'] not in ADAPTERS:
         raise ValueError(f"ไม่รู้จักชนิดโมเดล '{manifest['kind']}' (มี: {', '.join(ADAPTERS)})")
     return ADAPTERS[manifest['kind']](manifest, d)
@@ -38,9 +42,10 @@ class _Base:
     def __init__(self, m, d):
         self.m, self.dir = m, d
         self.cols = m.get('features')
+        self.names = F.FEATURES + FF.FEATURES if m.get('role') == 'fault' else F.FEATURES   # ชื่อคอลัมน์ของ X ที่ predict.py ส่งมา
 
     def X(self, X):
-        return F.select(X, self.cols) if self.cols else X
+        return F.select(X, self.cols, self.names) if self.cols else X
 
 
 @register('sklearn')

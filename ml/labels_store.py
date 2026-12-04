@@ -8,7 +8,7 @@ label หนึ่งรายการ = "ช่วงเวลา" ของ�
 import json, os, re, time, uuid, contextlib
 from datetime import datetime, timezone
 from ml import config
-from ml.classes import canonical
+from ml.classes import canonical, kind_of
 
 EVIDENCE = ('signal', 'confirmed')
 _TS = re.compile(r'^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?$')
@@ -135,11 +135,14 @@ def _append(path, obj):
         f.write(json.dumps(obj, ensure_ascii=False, separators=(',', ':')) + '\n')
 
 
-def fingerprint(companies):
-    """ลายนิ้วมือของ label ทั้งหมด -- เปลี่ยนเมื่อมีการเพิ่ม/แก้/ลบ (retrain.py ใช้ตัดสินว่าต้องเทรนใหม่ไหม)"""
+def fingerprint(companies, kind=None):
+    """ลายนิ้วมือของ label -- เปลี่ยนเมื่อมีการเพิ่ม/แก้/ลบ (retrain.py ใช้ตัดสินว่าต้องเทรนใหม่ไหม)
+    kind: None = ทุก label | 'severity' | 'fault' = เฉพาะ label ชนิดนั้น (+Normal ซึ่งใช้ร่วมกัน) -- label ชนิดความเสียหายใหม่จึงไม่ทำให้ตัวแยกระดับความรุนแรงเทรนซ้ำโดยไม่จำเป็น"""
     import hashlib
     h = hashlib.sha1()
     for co in sorted(companies):
         for i in sorted(read(co), key=lambda x: x['id']):
+            if kind and kind_of(i['cls']) not in (kind, 'normal'):
+                continue
             h.update(f"{co}|{i['id']}|{i['at']}|{i['cls']}|{i['evidence']}|{i['from']}|{i['to']}\n".encode())
     return h.hexdigest()

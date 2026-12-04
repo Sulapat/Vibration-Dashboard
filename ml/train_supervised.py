@@ -8,7 +8,7 @@ import joblib, numpy as np
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_recall_fscore_support
-from sklearn.model_selection import GroupKFold
+from sklearn.model_selection import GroupKFold, StratifiedGroupKFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from ml import collect, config, features as F, registry
@@ -19,13 +19,20 @@ def _pipe(seed=0):
                      ('rf', RandomForestClassifier(n_estimators=400, class_weight='balanced_subsample', random_state=seed, n_jobs=-1))])
 
 
-def evaluate(X, y, w, groups, seed=0):
-    """GroupKFold CV -> metrics dict | None (ถ้ากลุ่มน้อยเกินไปจะประเมินไม่ได้)"""
+def evaluate(X, y, w, groups, seed=0, stratified=False):
+    """GroupKFold CV -> metrics dict | None (ถ้ากลุ่มน้อยเกินไปจะประเมินไม่ได้)
+    stratified=True: StratifiedGroupKFold (รักษาสัดส่วนคลาสในแต่ละ fold + กำหนด seed ให้ผลซ้ำได้) -- ใช้กับ role 'fault' ที่บางคลาสมี episode น้อย
+    GroupKFold ธรรมดาอาจจับทุก episode ของคลาสหายากไปอยู่ fold เดียวกัน ทำให้ fold นั้นไม่เหลือตัวอย่างคลาสนั้นให้เรียนเลย"""
     n_groups = len(set(groups.tolist()))
     if n_groups < 3:
         return None
     pred = np.empty(len(y), dtype=object)
-    for tr, te in GroupKFold(n_splits=min(5, n_groups)).split(X, y, groups):
+    cv = StratifiedGroupKFold(n_splits=min(5, n_groups), shuffle=True, random_state=seed) if stratified else GroupKFold(n_splits=min(5, n_groups))
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')                  # เตือนว่าบางคลาสมีน้อยกว่าจำนวน fold -- รายงานเองใน perClass.support แล้ว
+        splits = list(cv.split(X, y, groups))
+    for tr, te in splits:
         p = _pipe(seed); p.fit(X[tr], y[tr], rf__sample_weight=w[tr]); pred[te] = p.predict(X[te])
     classes = sorted(set(y.tolist()))
     pr, rc, f1, sup = precision_recall_fscore_support(y, pred, labels=classes, zero_division=0)
@@ -37,7 +44,7 @@ def evaluate(X, y, w, groups, seed=0):
 def train(scope='global', companies=None, promote=True, log=print):
     """-> manifest | None (None = ข้อมูล label ยังไม่พอ)"""
     cos = companies or collect.companies()
-    d = collect.labeled(cos)
+    d = collect.labeled(cos, kind=config.classifier_label_kind())     # แยก label ระดับความรุนแรง ออกจากชนิดความเสียหาย (ดู config.SPLIT_LABELS)
     n = len(d['y'])
     if n < config.MIN_TOTAL:
         log(f'[supervised:{scope}] label ยังน้อย ({n} < {config.MIN_TOTAL} captures) -- ข้าม'); return None

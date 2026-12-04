@@ -6,6 +6,8 @@ from ml import config
 
 FS, RPM, NB = 1000.0, 1500.0, 256
 FAULTS = ('Normal', 'Unbalance', 'Misalignment', 'Bearing - Outer race')
+EXTRA_FAULTS = ('Normal', 'Bearing - Inner race', 'Electrical')      # เซนเซอร์ DV-E, DV-F (เปิดด้วย inner=True ; สองตัวเพื่อให้ทุกคลาสมีอย่างน้อย 2 episode ตอนทำ cross-validation)
+BEARING = {'name': 'B1', 'bpfo': 3.58, 'bpfi': 5.42, 'bsf': 2.30, 'ftf': 0.38}   # หน่วย order (เท่าของความเร็วรอบ)
 
 
 def spectrum(kind, rng, sev=1.0):
@@ -25,6 +27,12 @@ def spectrum(kind, rng, sev=1.0):
         for m in (1, 2, 3, 4, 5):
             peak(None, m * f1, .6 * sev / m ** .3)
         p[:, :40] += np.abs(rng.normal(0, .15 * sev, (3, 40)))
+    elif kind == 'Bearing - Inner race':
+        for m in (5.42, 10.84):
+            peak(None, m * f1, .35 * sev); peak(None, (m + 1) * f1, .15 * sev); peak(None, (m - 1) * f1, .15 * sev)   # BPFI + sideband ±1X
+        p[:, 150:230] += np.abs(rng.normal(0, .06 * sev, (3, 80)))
+    elif kind == 'Electrical':
+        peak(None, 100.0, .7 * sev)                                                                              # 2 x 50 Hz
     elif kind == 'Bearing - Outer race':
         for m in (3.58, 7.16, 10.7):
             peak(None, m * f1, .35 * sev)
@@ -32,12 +40,12 @@ def spectrum(kind, rng, sev=1.0):
     return p
 
 
-def make(co='DEMO', n_per=60, seed=0, root=None, looseness=False):
+def make(co='DEMO', n_per=60, seed=0, root=None, looseness=False, inner=False):
     rng = np.random.RandomState(seed)
     data, meta, devs, truth = [], {}, [], {}
-    for s, dv in enumerate(('DV-A', 'DV-B', 'DV-C') + (('DV-D',) if looseness else ())):
-        devs.append({'dv': dv, 'machine': 'Pump', 'motor': f'M{s}', 'specs': {'runningSpeed': RPM}})
-        for fi, fault in enumerate(FAULTS if dv != 'DV-D' else ('Looseness',)):
+    for s, dv in enumerate(('DV-A', 'DV-B', 'DV-C') + (('DV-D',) if looseness else ()) + (('DV-E', 'DV-F') if inner else ())):
+        devs.append({'dv': dv, 'machine': 'Pump', 'motor': f'M{s}', 'specs': {'runningSpeed': RPM, 'bearingList': [BEARING]}})
+        for fi, fault in enumerate({'DV-D': ('Looseness',), 'DV-E': EXTRA_FAULTS, 'DV-F': EXTRA_FAULTS}.get(dv, FAULTS)):
             for i in range(n_per // len(('a', 'b', 'c')) + 5):
                 day = 1 + (s * 4 + fi) * 6 + i // 6
                 t = f'2026-{1 + (day - 1) // 28:02d}-{(day - 1) % 28 + 1:02d}T{(i % 6) * 4:02d}:{rng.randint(0, 59):02d}'
@@ -45,7 +53,7 @@ def make(co='DEMO', n_per=60, seed=0, root=None, looseness=False):
                 rms = np.sqrt((p ** 2).sum(1)) / 4
                 vel = rms * 1.1
                 rec = {'dv': dv, 't': t, 'rms': rms.round(5).tolist(), 'peak': (rms * rng.uniform(3, 4.5, 3)).round(5).tolist(),
-                       'kurt': (3 + rng.normal(0, .3, 3) + (3 if fault == 'Bearing - Outer race' else 0)).round(3).tolist(), 'vel': vel.round(4).tolist(),
+                       'kurt': (3 + rng.normal(0, .3, 3) + (3 if fault.startswith('Bearing') else 0)).round(3).tolist(), 'vel': vel.round(4).tolist(),
                        'p': p.round(5).tolist(), 'n': 8192}
                 data.append(rec); meta[f'{dv}|{t}'] = {'sampleRate': FS}; truth[f'{dv}|{t}'] = fault
     root = root or config.DATA

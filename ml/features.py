@@ -90,9 +90,10 @@ def extract(rec, fs=None, rpm=None):
     return np.array(out + [ya, xz], dtype=float)
 
 
-def select(X, names):
-    """เลือก/เรียงคอลัมน์ตามรายชื่อที่โมเดลต้องการ ; ชื่อที่ไม่มีในนิยามฟีเจอร์ปัจจุบัน = โมเดลนี้สร้างฟีเจอร์ด้วยโค้ดอื่น ใช้ไม่ได้"""
-    idx = {n: i for i, n in enumerate(FEATURES)}
+def select(X, names, all_names=None):
+    """เลือก/เรียงคอลัมน์ตามรายชื่อที่โมเดลต้องการ ; ชื่อที่ไม่มีในนิยามฟีเจอร์ปัจจุบัน = โมเดลนี้สร้างฟีเจอร์ด้วยโค้ดอื่น ใช้ไม่ได้
+    all_names = ชื่อคอลัมน์ของ X (ค่าเริ่มต้น FEATURES ; role 'fault' ส่ง FEATURES + fault_features.FEATURES)"""
+    idx = {n: i for i, n in enumerate(all_names or FEATURES)}
     miss = [n for n in names if n not in idx]
     if miss:
         raise ValueError(f'โมเดลต้องการฟีเจอร์ที่ ml/features.py ไม่มี ({len(miss)} ตัว เช่น {miss[:3]}) -- ต้องเพิ่มโค้ดสร้างฟีเจอร์นั้นก่อน')

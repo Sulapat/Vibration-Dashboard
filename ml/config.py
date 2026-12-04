@@ -27,6 +27,22 @@ MIN_F1_TO_PROMOTE = 0.5           # ต่ำกว่านี้ไม่น�
 STABLE_MIN_CAPTURES = 60          # ป้าย "ทดลอง" จะหายเมื่อ label >= ค่านี้ และ macro-F1 >= STABLE_MIN_F1
 STABLE_MIN_F1 = 0.8
 
+# --- Fault-type classifier (role 'fault'): แยก "ชนิด" ความเสียหาย (Unbalance / Misalignment / Bearing - Inner race ...) ---
+# แยกจาก role 'classifier' (ซึ่งตามข้อมูลจริงตอนนี้เรียนระดับความรุนแรง SATISFACTORY/UNACCEPTABLE ...) ; label ชนิดความเสียหายใช้เทรนเฉพาะ role 'fault'
+FAULT_ENABLED = os.environ.get('VG_FAULT_MODEL', '1') != '0'
+FAULT_SCOPE = os.environ.get('VG_FAULT_SCOPE', 'global')
+# แยก label สองประเภทไม่ให้ปนกัน: '1' = classifier เรียนเฉพาะ label ระดับความรุนแรง (+Normal), fault เรียนเฉพาะ label ชนิดความเสียหาย (+Normal)
+# '0' = พฤติกรรมเดิม (classifier เรียนทุก label ปนกัน)
+SPLIT_LABELS = os.environ.get('VG_SPLIT_LABELS', '1') != '0'
+LINE_HZ = float(os.environ.get('VG_LINE_HZ', '50'))   # ความถี่ไฟฟ้า (ไทย 50 Hz) ใช้ตรวจปัญหาไฟฟ้าที่ 2×line
+FAULT_FEATURE_VERSION = 1                             # เพิ่มเมื่อเปลี่ยนนิยามใน ml/fault_features.py
+
+
+def classifier_label_kind():
+    """ชนิด label ที่ role 'classifier' ใช้เทรน: 'severity' | None (= ทุกชนิด แบบเดิม)"""
+    return 'severity' if (FAULT_ENABLED and SPLIT_LABELS) else None
+
+
 # --- Unsupervised ---
 UNSUP_MIN_CAPTURES = 40           # ข้อมูลน้อยกว่านี้ยังไม่เทรน
 UNSUP_RETRAIN_GROWTH = 0.2        # เทรนใหม่เมื่อข้อมูลเพิ่ม >= 20% หรือ >= UNSUP_RETRAIN_MIN capture
