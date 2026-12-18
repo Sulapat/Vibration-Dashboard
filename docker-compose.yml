@@ -1,0 +1,27 @@
+services:
+  worker:                         # วงจร login -> pulling_api -> pulling_meta -> ingest
+    build: { context: ., dockerfile: Dockerfile.worker }
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: Asia/Bangkok
+      VG_RAW: /app/raw
+      VG_DATA: /app/data
+      VG_STATE: /app/state
+      VG_META: /app/meta
+      VG_CONFIG: /app/config
+    shm_size: "1gb"               # Chromium ต้องการ shared memory มากกว่าค่าเริ่มต้นของ Docker
+    volumes:
+      - ./raw:/app/raw
+      - ./data:/app/data
+      - ./state:/app/state
+      - ./meta:/app/meta       # ข้อมูลดิบจาก pulling_meta (sensors / equipments / machines / sensorlogs)
+      - ./config:/app/config   # sensors.json: ชื่อเครื่องจักร/มอเตอร์ (แก้ได้ที่ NAS)
+
+  web:                            # dashboard (Vite build) + nginx
+    build: { context: ., dockerfile: Dockerfile.web }
+    restart: unless-stopped
+    ports: ["8083:80"]
+    volumes:
+      - ./data:/usr/share/nginx/html/data:ro
+      # - ./htpasswd:/etc/nginx/htpasswd:ro

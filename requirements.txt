@@ -1,0 +1,4 @@
+requests
+numpy
+greenlet==3.2.4; python_version < "3.10"   # Python 3.9 ใช้ได้เฉพาะเวอร์ชันนี้ (ตัวใหม่กว่าไม่มี wheel สำหรับ 3.9)
+playwright
